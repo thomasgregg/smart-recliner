@@ -1,0 +1,114 @@
+button_card_templates:
+  recliner_hold:
+    entity: sensor.smart_recliner_control_status
+    tap_action:
+      action: none
+    disable_kbd: true
+    styles:
+      card:
+        - touch-action: none
+        - user-select: none
+    variables:
+      node: smart_recliner
+      direction: null
+
+      # button-card's momentary actions handle touch and mouse. Preserve the
+      # same hold/release controls for a focused button using Space or Enter.
+      keyboard:
+        force_eval: true
+        value: |
+          [[[
+            this.reclinerKeyStart = variables.begin;
+            if (this.reclinerKeyboardBound) return;
+            this.reclinerKeyboardBound = true;
+            this.tabIndex = 0;
+            this.setAttribute('role', 'button');
+            this.setAttribute('aria-label', this.getAttribute('aria-label') || 'Hold to ' + variables.direction);
+            this.addEventListener('keydown', event => {
+              if (!['Enter', ' '].includes(event.key)) return;
+              event.preventDefault();
+              if (!event.repeat) this.reclinerKeyStart(event.key);
+            });
+          ]]]
+
+      begin: |
+        [[[
+          return (key = null) => {
+            const node = variables.node;
+            const direction = variables.direction;
+            const statusId = entity?.entity_id;
+            const ready = () => this.isConnected && !document.hidden &&
+              hass.connection.connected && states[statusId]?.state === 'Bench idle';
+            if (this.reclinerEnd || !ready() || !['extend', 'retract'].includes(direction) ||
+                !/^[a-z0-9_]+$/.test(node)) return;
+
+            const listeners = new AbortController();
+            const events = { capture: true, signal: listeners.signal };
+            let session, grant, timer, watchdog;
+            let sequence = 0;
+            const call = (action, data, response = true) => hass.connection.sendMessagePromise({
+              type: 'call_service', domain: 'esphome', service: node + '_bench_' + action,
+              service_data: data, ...(response ? { return_response: true } : {})
+            });
+            const release = id => call('release', { session: id }, false).catch(() => {});
+            const end = () => {
+              if (listeners.signal.aborted) return;
+              listeners.abort();
+              clearTimeout(timer);
+              clearTimeout(watchdog);
+              delete this.reclinerEnd;
+              hass.connection.removeEventListener('disconnected', end);
+              if (session && hass.connection.connected) release(session);
+            };
+            this.reclinerEnd = end;
+            hass.connection.addEventListener('disconnected', end);
+            for (const event of ['blur', 'pagehide', 'offline', 'pointercancel', 'touchcancel'])
+              window.addEventListener(event, end, events);
+            document.addEventListener('visibilitychange', () => { if (document.hidden) end(); }, events);
+            if (key) {
+              window.addEventListener('keyup', e => { if (e.key === key) end(); }, events);
+              this.addEventListener('focusout', end, events);
+            } else {
+              for (const event of ['pointerup', 'mouseup', 'touchend'])
+                window.addEventListener(event, end, events);
+              window.addEventListener('pointermove', e => {
+                const box = this.getBoundingClientRect();
+                if (e.clientX < box.left || e.clientX > box.right ||
+                    e.clientY < box.top || e.clientY > box.bottom) end();
+              }, events);
+            }
+
+            // Only one request at a time. Never queue renewals or start a
+            // replacement session after a slow reply, release or disconnect.
+            const preview = direction === 'extend' ? 'Dashboard extend preview' : 'Dashboard retract preview';
+            let last = performance.now();
+            const valid = () => !listeners.signal.aborted && this.isConnected &&
+              !document.hidden && hass.connection.connected && performance.now() - last < 250 &&
+              ['Bench idle', preview].includes(states[statusId]?.state);
+            async function advance() {
+              if (!valid()) return end();
+              last = performance.now();
+              clearTimeout(watchdog);
+              watchdog = setTimeout(end, 250);
+              try {
+                const { response } = await call('advance', { session, grant, sequence: sequence++ });
+                if (!valid() || !response?.accepted || !response.grant) return end();
+                grant = response.grant;
+                timer = setTimeout(advance, 100);
+              } catch { end(); }
+            }
+            watchdog = setTimeout(end, 250);
+            call('reserve', { direction }).then(({ response }) => {
+              if (!response?.accepted || !response.session) return end();
+              if (listeners.signal.aborted) return release(response.session);
+              session = grant = response.session;
+              return advance();
+            }).catch(end);
+          };
+        ]]]
+    press_action:
+      action: javascript
+      javascript: '[[[ variables.begin(); ]]]'
+    release_action:
+      action: javascript
+      javascript: '[[[ this.reclinerEnd?.(); ]]]'

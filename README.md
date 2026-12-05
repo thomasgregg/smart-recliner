@@ -10,13 +10,13 @@ A powered recliner usually gives you two buttons and very little feedback. Smart
 
 **What you can do today:** connect a DitroniX WREN-C5 over USB, see its diagnostics in Home Assistant, and try the hold-and-release dashboard with the chair disconnected. This lets you check the board, Wi-Fi, and controls before touching the chair wiring. The firmware only writes the all-off motor command. Powered movement and saved positions are later milestones.
 
-**[Set up the USB bench →](docs/getting-started.md)** · **[Install the dashboard card →](docs/dashboard.md)**
+**[Set up the USB bench →](docs/getting-started.md)** · **[Add the dashboard buttons →](docs/dashboard.md)**
 
 ## Try a first hold
 
-1. Open the **Recliner bench** card. On a healthy, connected board, the status reads **Bench idle**.
-2. Hold **Hold to extend**. Look for **Dashboard extend preview**, then lift your finger. The status should return to **Bench idle**.
-3. Open **Last stop reason** on the ESPHome device page. A normal release reads **Dashboard released**. If the connection dropped, the board can end the preview itself and report **Dashboard hold expired**.
+1. Open the dashboard with the recliner buttons. On a healthy, connected board, the status reads **Bench idle**.
+2. Hold **Hold to extend**. Look for **Dashboard extend preview**, then lift your finger. **Control status** should return to **Bench idle**.
+3. Read **Last stop reason** beneath the buttons. A normal release reads **Dashboard released**. If the connection dropped, the board can end the preview itself and report **Dashboard hold expired**.
 
 ## How far along is it?
 
@@ -32,7 +32,7 @@ A powered recliner usually gives you two buttons and very little feedback. Smart
 | If you want to… | Read |
 | --- | --- |
 | Flash the board and pair it with Home Assistant | [USB setup and first readings](docs/getting-started.md) |
-| Use the card or find out why a hold ended | [Dashboard and troubleshooting](docs/dashboard.md) |
+| Add the button-card template or find out why a hold ended | [Dashboard and troubleshooting](docs/dashboard.md) |
 | Identify handset inputs and understand the readings | [Hardware and wiring status](docs/hardware.md) |
 | Reproduce the tests or see the hardware evidence | [Verification](docs/verification.md) |
 | Understand the control protocol, presets and criteria for powered motion | [Design and acceptance specification](docs/design.md) |

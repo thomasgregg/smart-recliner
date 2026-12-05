@@ -1,41 +1,38 @@
 # Dashboard controls
 
-The card gives each press and release its own event. The board grants a short preview while the button stays held. You can try it by touch, mouse, or keyboard.
+Use the community **Button Card** for the two hold controls and Home Assistant’s built-in Button and Entities cards for Stop and status. Everything specific to the recliner lives in two YAML snippets. The USB bench firmware keeps the motor outputs off.
 
-## Install the card
+## Add the controls
 
-1. Copy [smart-recliner-card.js](../dashboard/smart-recliner-card.js) to `/config/www/smart-recliner-card.js` on your Home Assistant host. If you create the `www` directory for the first time, restart Home Assistant to serve it.
-2. In **Settings → Dashboards → Resources**, add `/local/smart-recliner-card.js` as a **JavaScript module**. Enable Advanced Mode in your user profile if Resources is hidden.
-3. Reload the browser. Edit your dashboard, add a **Manual** card, and paste:
+1. Install [Button Card](https://github.com/custom-cards/button-card) through the Home Assistant Marketplace if needed. The template targets **v7.1.1**. If your dashboard already uses this version, reuse the existing resource.
+2. On the dashboard where you want the controls, open **Edit dashboard → ⋮ → Raw configuration editor**. Merge [button-card-templates.yaml](../dashboard/button-card-templates.yaml) at the root, alongside `views:`. If you already have `button_card_templates:`, copy only the `recliner_hold:` entry under that key. Save.
+3. On the same dashboard, choose **Add card → Manual** and paste [controls.yaml](../dashboard/controls.yaml). It adds Extend, Retract, Stop and two status rows.
 
-```yaml
-type: custom:smart-recliner-card
-node: smart_recliner
-status_entity: sensor.smart_recliner_control_status
-stop_entity: button.smart_recliner_stop
-```
+For a YAML-managed dashboard, merge the same template into its root dashboard YAML and add the controls under the desired view’s cards list. Use the actual ESPHome entity IDs from your device page if they differ. Set the status entity in the template and in the example, and update the Stop entity in both places on the Stop button. If the action prefix differs, change `variables.node` to the text between `esphome.` and `_bench_reserve` in **Developer tools → Actions**.
 
-If your entity IDs differ, copy them from the ESPHome device page. For `node`, look up the reserve action in **Developer tools → Actions**. Use the text between `esphome.` and `_bench_reserve`.
+**Migrating an earlier setup:** Replace each old `custom:smart-recliner-card` instance with the example above. Once all dashboards have migrated, remove the old `/local/smart-recliner-card.js` resource and its matching file from `www/`. Keep the shared Button Card resource used by other dashboards. The existing bench firmware works with this template.
 
-## What to expect
+## Try it on USB
 
-| Gesture | Result |
+| Gesture | Expected result |
 | --- | --- |
-| Hold Extend or Retract | Starts the corresponding direction preview if the board accepts the request. |
-| Lift your finger, slide off the button, or release Enter/Space | Ends that gesture. Switching away from the page also cancels it. |
-| Press Stop | Cancels the active preview, including one requested by another dashboard. A held handset input must return to neutral before another preview. |
-| Lose contact with the board | Renewals cease. The board expires the preview. Start a fresh hold after reconnecting. |
+| Hold Extend or Retract from **Bench idle** | **Control status** shows the corresponding dashboard direction preview. |
+| Release, slide off the button or switch away from the page | The preview ends. A normal release appears in **Last stop reason** as **Dashboard released**. |
+| Focus a direction button and hold Enter or Space | The corresponding preview lasts until key release or loss of focus, within the board’s time limits. |
+| Tap Stop | The board cancels the active preview, including one requested from another dashboard. |
+| Lose the connection | Renewals cease and the board expires the preview. Reconnecting requires a new press. |
 
-The large status line comes from the board. The smaller message describes what the browser sent or received. **Stop sent** confirms the dashboard call. Check **Control status** and **Last stop reason** for the board’s response.
+Each button asks the board for a session, then answers its grants one at a time while the gesture is active. The firmware checks timing and ownership. Stop calls the global firmware button directly.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
-| “Custom element doesn’t exist” | Open the resource URL on your Home Assistant host. It should serve the JavaScript file. Check the module type and refresh the browser. |
-| “Controller unavailable” | Check USB power, Wi-Fi and the ESPHome device page. Confirm the card’s status entity ID. |
-| Preview refused or **Fault latched** | Inspect both handset inputs, both driver-enable feedback inputs, the driver fault input and the expander check. After the fault clears, release both inputs and press **Acknowledge bench fault**. |
-| Stops while the button is still held | Read **Last stop reason**. A delayed renewal can expire the hold. A continuous preview also reaches a 12-second limit. Release and press again. |
+| “Custom element doesn’t exist: button-card” | Check the community Button Card installation and reload the dashboard. |
+| “Button-card template … is missing” | Confirm `recliner_hold` is under the dashboard’s root `button_card_templates` key. |
+| Holding a button does nothing | Check for **Bench idle**, the correct entity IDs and the ESPHome action prefix. A faulted or unavailable board rejects previews. |
+| Preview stops early | Check **Last stop reason**. A delayed grant expires the hold. A continuous preview also reaches a 12-second limit. Release and press again. |
+| **Fault latched** | Inspect both handset inputs, driver-enable feedback, the driver fault input and the expander check. After the fault clears, release both inputs and press **Acknowledge bench fault**. |
 | Expander check stays off | Check the board revision and USB-only setup. After correcting the cause, power-cycle the board to rerun expander initialization. |
 
 [USB setup](getting-started.md) · [Hardware signals](hardware.md) · [Protocol and acceptance criteria](design.md)

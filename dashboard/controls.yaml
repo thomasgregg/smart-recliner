@@ -1,0 +1,31 @@
+type: vertical-stack
+cards:
+  - type: horizontal-stack
+    cards:
+      - type: custom:button-card
+        template: recliner_hold
+        name: Hold to extend
+        icon: mdi:arrow-expand-horizontal
+        variables:
+          direction: extend
+      - type: custom:button-card
+        template: recliner_hold
+        name: Hold to retract
+        icon: mdi:arrow-collapse-horizontal
+        variables:
+          direction: retract
+      - type: button
+        entity: button.smart_recliner_stop
+        name: Stop
+        icon: mdi:stop
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.smart_recliner_stop
+  - type: entities
+    entities:
+      - entity: sensor.smart_recliner_control_status
+        name: Control status
+      - entity: sensor.smart_recliner_last_stop_reason
+        name: Last stop reason

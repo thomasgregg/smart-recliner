@@ -44,4 +44,4 @@ In Home Assistant, open **Settings → Devices & services** and configure the di
 | Bench fault latched | **Off** |
 | Board temperature | A numeric reading in °C, sampled every 30 seconds. Repeated temperature messages in the device log are expected. |
 
-Once these readings appear, [install the dashboard card](dashboard.md). If a check fails, keep the setup USB-only and use the [diagnostic table](dashboard.md#troubleshooting).
+Once these readings appear, [add the dashboard buttons](dashboard.md). If a check fails, keep the setup USB-only and use the [diagnostic table](dashboard.md#troubleshooting).
