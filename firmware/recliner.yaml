@@ -1,0 +1,189 @@
+esphome:
+  name: smart-recliner
+  friendly_name: Smart Recliner
+  min_version: 2026.11.2
+  project:
+    name: thomasgregg.smart_recliner
+    version: 0.1.0-bench
+
+esp32:
+  board: esp32-c5-devkitc-1
+  variant: ESP32C5
+  flash_size: 8MB
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [wren_recliner]
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  reboot_timeout: 0s
+
+logger:
+  hardware_uart: UART0
+
+api:
+  encryption:
+    key: !secret recliner_api_key
+  reboot_timeout: 0s
+  actions:
+    - action: bench_reserve
+      variables:
+        direction: string
+      supports_response: only
+      then:
+        - api.respond:
+            data: !lambda |-
+              auto session = id(chair).reserve(direction);
+              root["accepted"] = !session.empty();
+              root["session"] = session;
+    - action: bench_advance
+      variables:
+        session: string
+        grant: string
+        sequence: int
+      supports_response: only
+      then:
+        - api.respond:
+            data: !lambda |-
+              auto next_grant = id(chair).advance(session, grant, sequence);
+              root["accepted"] = !next_grant.empty();
+              root["grant"] = next_grant;
+    - action: bench_release
+      variables:
+        session: string
+      then:
+        - lambda: id(chair).release(session);
+
+i2c:
+  sda: GPIO2
+  scl: GPIO3
+  scan: false
+  frequency: 100kHz
+
+wren_recliner:
+  id: chair
+
+interval:
+  - interval: 10ms
+    then:
+      - lambda: |-
+          if (!id(hand_a).has_state() || !id(hand_b).has_state() ||
+              !id(sflag).has_state() || !id(en1).has_state() || !id(en2).has_state()) return;
+          id(chair).sample(id(hand_a).state, id(hand_b).state,
+                           id(sflag).state || id(en1).state || id(en2).state);
+  - interval: 1s
+    then:
+      - lambda: id(chair).verify_expander();
+
+button:
+  - platform: template
+    name: Stop
+    id: chair_stop
+    on_press:
+      - lambda: id(chair).stop();
+  - platform: template
+    name: Acknowledge bench fault
+    entity_category: config
+    on_press:
+      - lambda: id(chair).acknowledge();
+
+text_sensor:
+  - platform: template
+    name: Control status
+    id: preview_status
+    lambda: |-
+      const char *value = id(chair).status();
+      if (id(preview_status).state == value) return {};
+      return {value};
+    update_interval: 200ms
+  - platform: template
+    name: Last stop reason
+    entity_category: diagnostic
+    id: last_reason
+    lambda: |-
+      const char *value = id(chair).last_reason();
+      if (id(last_reason).state == value) return {};
+      return {value};
+    update_interval: 1s
+
+binary_sensor:
+  - platform: gpio
+    id: hand_a
+    name: Handset 1A
+    entity_category: diagnostic
+    pin:
+      number: GPIO8
+      mode: INPUT_PULLDOWN
+  - platform: gpio
+    id: hand_b
+    name: Handset 1B
+    entity_category: diagnostic
+    pin:
+      number: GPIO9
+      mode: INPUT_PULLDOWN
+  - platform: gpio
+    id: sflag
+    name: Driver fault input
+    entity_category: diagnostic
+    pin:
+      number: GPIO10
+      mode: INPUT_PULLDOWN
+    on_press:
+      - lambda: id(chair).sample(false, false, true);
+  - platform: gpio
+    id: en1
+    name: Driver 1 enable feedback
+    entity_category: diagnostic
+    pin:
+      number: GPIO5
+      mode: INPUT
+    on_press:
+      - lambda: id(chair).sample(false, false, true);
+  - platform: gpio
+    id: en2
+    name: Driver 2 enable feedback
+    entity_category: diagnostic
+    pin:
+      number: GPIO6
+      mode: INPUT
+    on_press:
+      - lambda: id(chair).sample(false, false, true);
+  - platform: template
+    name: Bench fault latched
+    device_class: problem
+    entity_category: diagnostic
+    lambda: return id(chair).fault_latched();
+  - platform: template
+    name: Expander off registers verified
+    entity_category: diagnostic
+    lambda: return id(chair).expander_ok();
+
+sensor:
+  - platform: tmp102
+    address: 0x4A
+    name: Board temperature
+    entity_category: diagnostic
+    update_interval: 30s
+  - platform: adc
+    pin: GPIO4
+    attenuation: 12db
+    name: Motor supply estimate
+    unit_of_measurement: V
+    entity_category: diagnostic
+    accuracy_decimals: 1
+    filters:
+      - multiply: 44.4444
+    update_interval: 5s
+  - platform: wifi_signal
+    name: Wi-Fi signal
+    entity_category: diagnostic
+    update_interval: 60s
+  - platform: uptime
+    name: Uptime
+    entity_category: diagnostic
