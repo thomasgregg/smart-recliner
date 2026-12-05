@@ -1,0 +1,7 @@
+secrets.yaml
+.esphome/
+__pycache__/
+.venv/
+dist/
+factory-backups/
+.DS_Store
